@@ -78,6 +78,8 @@ public final class Fork {
     /// Set as soon as `dispose()` starts, before its first suspension point, so that a reentrant
     /// `refresh()` or `reconfigure()` arriving during teardown cannot start the fork again.
     private var isDisposing = false
+    /// Set when a restart loop was detected; cleared by `reconfigure` (`PluginHandle.update`).
+    private var isHalted = false
     private var needsReconcile = false
     private var forceRestart = false
 
@@ -131,15 +133,39 @@ public final class Fork {
         return snapshot
     }
 
+    /// Reconcile rounds one `refresh()` may run before the fork is considered stuck in a restart loop.
+    /// A dependency cycle (e.g. A optionally injects B's service while B requires A's) otherwise makes
+    /// every restart re-trigger the other forever, starving the whole `CordisActor`.
+    static let maxReconcileRounds = 32
+
     /// Serialized, re-entrancy-safe reconciliation (think React reconciler, but for plugins).
     func refresh() async {
+        if isHalted { return }
         if isReconciling { needsReconcile = true; return }
         isReconciling = true
+        var rounds = 0
         repeat {
             needsReconcile = false
+            rounds += 1
+            guard rounds <= Self.maxReconcileRounds else {
+                await halt(after: rounds - 1)
+                break
+            }
+
             await reconcile()
         } while needsReconcile
         isReconciling = false
+    }
+
+    /// Stops the fork, marks it failed and reports the loop. It stays halted until reconfigured.
+    private func halt(after rounds: Int) async {
+        isHalted = true
+        await stop()
+        guard status != .disposed else { return }
+
+        let error = RestartLoopDetected(plugin: name, rounds: rounds)
+        await setStatus(.failed(String(describing: error)))
+        await parent.emit(PluginFailed(plugin: name, error: error))
     }
 
     private func reconcile() async {
@@ -226,6 +252,7 @@ public final class Fork {
 
         self.config = config
         self.body = body
+        isHalted = false
         forceRestart = true
         await refresh()
         return true
