@@ -179,6 +179,11 @@ extension Registry {
     func listenerCount<E: Event>(for type: E.Type) -> Int {
         listeners[ObjectIdentifier(type)]?.count ?? 0
     }
+
+    /// Live forks in registration order.
+    var orderedForks: [Fork] {
+        forks.values.sorted { (forkOrder[$0.id] ?? 0) < (forkOrder[$1.id] ?? 0) }
+    }
 }
 
 /// Identity of one successful `provide`; stable across in-place updates.

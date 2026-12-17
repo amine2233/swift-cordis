@@ -38,7 +38,8 @@ extension Plugin {
 public enum UpdateOutcome: Sendable {
     /// The config passed validation and was applied; read `status` for the apply result.
     case applied
-    /// Validation threw; the running instance was left untouched.
+    /// Validation threw, or the plugin is already disposed (`CordisError.disposed`);
+    /// the instance was left untouched.
     case rejected(any Error)
     /// The plugin is active and the config equals the last applied one, so nothing was restarted.
     case unchanged
@@ -74,6 +75,9 @@ public final class Fork {
 
     private var runtime: Runtime?
     private var isReconciling = false
+    /// Set as soon as `dispose()` starts, before its first suspension point, so that a reentrant
+    /// `refresh()` or `reconfigure()` arriving during teardown cannot start the fork again.
+    private var isDisposing = false
     private var needsReconcile = false
     private var forceRestart = false
 
@@ -94,6 +98,11 @@ public final class Fork {
 
     var id: ObjectIdentifier {
         ObjectIdentifier(self)
+    }
+
+    /// `false` once `dispose()` has begun: no transition may leave the disposed path after that.
+    var isAlive: Bool {
+        !isDisposing && status != .disposed
     }
 
     // MARK: Reactive core
@@ -135,7 +144,7 @@ public final class Fork {
     }
 
     private func reconcile() async {
-        guard status != .disposed else { return }
+        guard isAlive else { return }
 
         let wanted = resolve()
         switch (runtime, wanted) {
@@ -145,11 +154,12 @@ public final class Fork {
             await start(snapshot)
         case (_?, nil):
             await stop()
-            await setStatus(.pending)
+            // `stop()` suspends; the fork may have been disposed meanwhile.
+            if isAlive { await setStatus(.pending) }
         case let (current?, snapshot?):
             if forceRestart || current.snapshot != snapshot {
                 await stop()
-                await start(snapshot)
+                if isAlive { await start(snapshot) }
             }
         }
         forceRestart = false
@@ -164,15 +174,28 @@ public final class Fork {
         await setStatus(.loading)
         do {
             try await body(ctx)
+            guard isCurrent(ctx) else { return }
+
             if status == .loading {
                 appliedConfig = config
                 await setStatus(.active)
             }
         } catch {
+            // Superseded while `apply` was suspended (disposed or stopped): its scope is already
+            // rolled back, and an error caused by that teardown is not a plugin failure.
+            guard isCurrent(ctx) else { return }
+
             await stop()
+            guard isAlive else { return }
+
             await setStatus(.failed(String(describing: error)))
             await parent.emit(PluginFailed(plugin: name, error: error))
         }
+    }
+
+    /// Whether `ctx` is still the running context of a live fork.
+    private func isCurrent(_ ctx: Context) -> Bool {
+        isAlive && runtime?.context === ctx
     }
 
     private func stop() async {
@@ -183,7 +206,8 @@ public final class Fork {
     }
 
     private func setStatus(_ new: Status) async {
-        guard new != status else { return }
+        // `.disposed` is terminal.
+        guard new != status, status != .disposed else { return }
 
         status = new
         await parent.emit(PluginStatusChanged(plugin: name, status: new))
@@ -196,7 +220,9 @@ public final class Fork {
     func reconfigure(
         config: Any,
         _ body: @escaping @CordisActor (Context) async throws -> Void
-    ) async -> Bool {
+    ) async throws -> Bool {
+        guard isAlive else { throw CordisError.disposed }
+
         if status == .active, let appliedConfig, isEqual(appliedConfig, config) { return false }
 
         self.config = config
@@ -207,8 +233,9 @@ public final class Fork {
     }
 
     public func dispose() async {
-        guard status != .disposed else { return }
+        guard isAlive else { return }
 
+        isDisposing = true
         await stop()
         await setStatus(.disposed)
         registry.unregister(self)
@@ -234,9 +261,13 @@ public struct PluginHandle<P: Plugin> {
         } catch {
             return .rejected(error)
         }
-        let restarted = await fork
-            .reconfigure(config: config) { ctx in try await P.apply(ctx, config: config) }
-        return restarted ? .applied : .unchanged
+        do {
+            let restarted = try await fork
+                .reconfigure(config: config) { ctx in try await P.apply(ctx, config: config) }
+            return restarted ? .applied : .unchanged
+        } catch {
+            return .rejected(error)
+        }
     }
 
     /// Hot-unload: every side effect of this plugin (and its sub-plugins) is rolled back.
