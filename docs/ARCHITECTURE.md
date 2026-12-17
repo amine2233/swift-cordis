@@ -84,8 +84,10 @@ It carries no control capability and no observation stream (deferred, Proposal 0
 
 ## Known limitation
 
-`Scope.collect` on an already-disposed scope runs the teardown in a `Task` (the signature is synchronous),
-so that one path is not ordered with respect to other events.
+The public, synchronous `Scope.collect` / `Context.onDispose` on an already-disposed scope run the teardown in
+a `Task`, so that one path is not ordered with respect to other events. Kernel registrations (`provide`,
+`effect`, `plugin`, `on`) never take it: they register nothing, or tear down before returning, when the scope
+is already dead.
 
 ## Timers
 

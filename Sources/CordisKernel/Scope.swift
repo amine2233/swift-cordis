@@ -23,6 +23,18 @@ public final class Disposable {
         action == nil
     }
 
+    /// A handle that has nothing left to dispose.
+    static func inert() -> Disposable {
+        Disposable()
+    }
+
+    private init() {
+        self.action = nil
+        self.failureHandler = Self.ignoreFailure
+    }
+
+    private static func ignoreFailure(_: any Error) async {}
+
     public func callAsFunction() async {
         guard let action else { return }
 
@@ -50,7 +62,8 @@ public final class Scope {
         self.failureHandler = failureHandler
     }
 
-    /// Registers a teardown. If the scope is already dead, the teardown runs immediately.
+    /// Registers a teardown. If the scope is already dead, the teardown is scheduled on a `Task`
+    /// because this method is synchronous; kernel code uses the awaiting `adopt(_:)` instead.
     @discardableResult
     public func collect(_ teardown: @escaping Disposer) -> Disposable {
         counter += 1
@@ -64,6 +77,16 @@ public final class Scope {
         } else {
             handles[id] = handle
         }
+        return handle
+    }
+
+    /// Like `collect(_:)`, but if the scope is already dead the teardown runs before returning,
+    /// keeping teardown ordered with the caller.
+    func adopt(_ teardown: @escaping Disposer) async -> Disposable {
+        guard isDisposed else { return collect(teardown) }
+
+        let handle = Disposable(teardown, failureHandler: failureHandler)
+        await handle()
         return handle
     }
 
