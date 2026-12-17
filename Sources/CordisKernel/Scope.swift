@@ -25,12 +25,15 @@ public final class Disposable {
 
     /// A handle that has nothing left to dispose.
     static func inert() -> Disposable {
-        let handle = Disposable {} failureHandler: {
-            _ in
-        }
-        handle.action = nil
-        return handle
+        Disposable()
     }
+
+    private init() {
+        self.action = nil
+        self.failureHandler = Self.ignoreFailure
+    }
+
+    private static func ignoreFailure(_: any Error) async {}
 
     public func callAsFunction() async {
         guard let action else { return }
