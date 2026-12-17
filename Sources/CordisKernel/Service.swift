@@ -96,6 +96,20 @@ public struct PluginFailed: Event {
     public let error: any Error
 }
 
+/// The `error` of the `PluginFailed` emitted when a plugin keeps being restarted by changes it causes
+/// itself, typically a dependency cycle through an optional injection. The plugin is stopped and stays
+/// `.failed` until `PluginHandle.update` retries it.
+public struct RestartLoopDetected: Error, CustomStringConvertible, Sendable {
+    /// Name of the halted plugin.
+    public let plugin: String
+    /// Reconcile rounds run before halting.
+    public let rounds: Int
+
+    public var description: String {
+        "Plugin \(plugin) was halted after \(rounds) consecutive restarts (dependency cycle?)"
+    }
+}
+
 /// Emitted when a teardown throws. Remaining teardowns of the same scope still run.
 /// `plugin` is the name of the owning context (`root` for the graph root).
 public struct TeardownFailed: Event {
