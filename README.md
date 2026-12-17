@@ -48,6 +48,12 @@ enum Printer: Plugin {
 
 Run `swift run cordis-demo` for a six-scenario walkthrough.
 
+## Example app
+
+[`Examples/CordisShowcase`](Examples/CordisShowcase/README.md) is a pluggable iOS / iPadOS / macOS SwiftUI app
+(iOS 18, macOS 15): plugins install their own tabs, settings and search entries, and can be enabled or
+disabled at runtime. It is a separate package, so it does not affect this one.
+
 Documentation: DocC catalogs in `Sources/Cordis/Cordis.docc` (getting started, examples) and
 `Sources/CordisKernel/CordisKernel.docc` (concepts). Internals: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
