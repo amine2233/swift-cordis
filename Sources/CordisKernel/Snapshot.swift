@@ -1,8 +1,8 @@
 /// Opaque identity of a plugin application within one snapshot-able graph.
 public struct PluginID: Hashable, Sendable {
-    let raw: ObjectIdentifier
+    let raw: ForkID
 
-    init(_ raw: ObjectIdentifier) {
+    init(_ raw: ForkID) {
         self.raw = raw
     }
 }

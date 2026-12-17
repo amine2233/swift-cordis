@@ -89,12 +89,11 @@ public final class Fork {
         self.inject = inject
         self.parent = parent
         self.registry = parent.registry
+        self.id = ForkID(rawValue: parent.registry.nextIdentity())
         self.body = body
     }
 
-    var id: ObjectIdentifier {
-        ObjectIdentifier(self)
-    }
+    let id: ForkID
 
     // MARK: Reactive core
 
