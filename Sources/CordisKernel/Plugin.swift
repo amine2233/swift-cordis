@@ -80,6 +80,9 @@ public final class Fork {
     private var isDisposing = false
     /// Set when a restart loop was detected; cleared by `reconfigure` (`PluginHandle.update`).
     private var isHalted = false
+    /// The teardown `Context.plugin` registered on the parent scope; released when this fork is
+    /// disposed on its own, so repeated load/unload cycles don't accumulate dead registrations.
+    var parentRegistration: Disposable?
     private var needsReconcile = false
     private var forceRestart = false
 
@@ -265,6 +268,10 @@ public final class Fork {
         await stop()
         await setStatus(.disposed)
         registry.unregister(self)
+        if let registration = parentRegistration {
+            parentRegistration = nil
+            await registration() // already disposed: only drops the parent's handle
+        }
     }
 }
 

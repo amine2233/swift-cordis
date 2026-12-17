@@ -177,7 +177,7 @@ public final class Context {
         }
 
         registry.register(fork)
-        scope.collect { await fork.dispose() }
+        fork.parentRegistration = scope.collect { await fork.dispose() }
         if !scope.isDisposed { await fork.refresh() }
         return PluginHandle(fork: fork)
     }
