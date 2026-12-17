@@ -90,6 +90,11 @@ public final class Scope {
         return handle
     }
 
+    /// Number of teardowns still registered (not yet run).
+    var registrationCount: Int {
+        handles.count
+    }
+
     func dispose() async {
         guard !isDisposed else { return }
 
