@@ -80,12 +80,20 @@ public final class Context {
         let slot = slot(for: K.id)
         let wrapped = (layers[K.id] ?? []).reversed()
             .reduce(value as Any) { current, layer in layer(current) }
-        try await registry.provide(slot, value: wrapped, by: self)
         let owner = id
         let forkID = fork?.id
-        scope.collect { [registry] in
+        // Collect the withdrawal *before* publishing: if the scope is disposed while the change
+        // propagates, dispose() withdraws the slot right away instead of leaving it published.
+        let withdrawal = scope.collect { [registry] in
             await registry.withdraw(slot, owner: owner, fork: forkID)
         }
+        do {
+            try await registry.provide(slot, value: wrapped, by: self)
+        } catch {
+            await withdrawal() // no-op on the slot (owned by someone else); drops the handle
+            throw error
+        }
+        guard !scope.isDisposed else { throw CordisError.disposed }
     }
 
     /// Mutates, in place, the value this context published for `key`.
@@ -163,6 +171,11 @@ public final class Context {
         let fork = Fork(name: P.name, inject: P.inject, parent: self, config: config) { ctx in
             try await P.apply(ctx, config: config)
         }
+        guard !scope.isDisposed else {
+            await fork.dispose()
+            return PluginHandle(fork: fork)
+        }
+
         registry.register(fork)
         scope.collect { await fork.dispose() }
         if !scope.isDisposed { await fork.refresh() }
@@ -197,7 +210,7 @@ public final class Context {
     @discardableResult
     public func effect(_ setup: @CordisActor () async throws -> Disposer) async throws -> Disposable {
         let teardown = try await setup()
-        return scope.collect(teardown)
+        return await scope.adopt(teardown)
     }
 
     /// Subscribes to an event type. Automatically unsubscribed with this context.
@@ -206,6 +219,8 @@ public final class Context {
         _ type: E.Type,
         _ handler: @escaping @CordisActor (E) async -> Void
     ) -> Disposable {
+        guard !scope.isDisposed else { return .inert() }
+
         let id = registry.on(type, zone: zoneID, handler)
         return scope.collect { [registry] in registry.off(type, id: id) }
     }
