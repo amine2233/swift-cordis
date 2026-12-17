@@ -16,6 +16,7 @@ public final class Context {
     private var realms: [ServiceID: String]
     private var layers: [ServiceID: [@CordisActor (Any) -> Any]]
     let zoneID: ZoneID?
+    let id: ContextID
 
     public var name: String {
         fork?.name ?? "root"
@@ -37,6 +38,7 @@ public final class Context {
         self.realms = realms ?? parent?.realms ?? [:]
         self.layers = layers ?? parent?.layers ?? [:]
         self.zoneID = zoneID ?? parent?.zoneID
+        self.id = ContextID(rawValue: registry.nextIdentity())
     }
 
     /// Creates the root of a new plugin graph (your "App").
@@ -79,8 +81,8 @@ public final class Context {
         let wrapped = (layers[K.id] ?? []).reversed()
             .reduce(value as Any) { current, layer in layer(current) }
         try await registry.provide(slot, value: wrapped, by: self)
-        let owner = ObjectIdentifier(self)
-        let forkID = fork.map(ObjectIdentifier.init)
+        let owner = id
+        let forkID = fork?.id
         scope.collect { [registry] in
             await registry.withdraw(slot, owner: owner, fork: forkID)
         }

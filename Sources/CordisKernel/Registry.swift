@@ -4,9 +4,9 @@
 final class Registry {
     struct Entry {
         var value: Any
-        let owner: ObjectIdentifier // providing Context
+        let owner: ContextID // providing Context
         let ownerName: String
-        let fork: ObjectIdentifier? // providing Fork (nil = root)
+        let fork: ForkID? // providing Fork (nil = root)
         let generation: Int
         let occurrence: OccurrenceID
     }
@@ -18,15 +18,24 @@ final class Registry {
     }
 
     private var slots: [Slot: Entry] = [:]
-    private var forks: [ObjectIdentifier: Fork] = [:]
-    private var forkOrder: [ObjectIdentifier: Int] = [:]
+    private var forks: [ForkID: Fork] = [:]
+    private var forkOrder: [ForkID: Int] = [:]
     private var forkCounter = 0
     private(set) var listeners: [ObjectIdentifier: [Listener]] = [:]
     private var generation = 0
     private var occurrenceCounter = 0
     private var listenerCounter = 0
+    private var identityCounter = 0
     private var zoneParents: [ZoneID: ZoneID?] = [:]
     private var zoneChildren: [ZoneKey: ZoneID] = [:]
+
+    // MARK: Identities
+
+    /// Never reused within a graph, unlike `ObjectIdentifier`, whose address the allocator recycles.
+    func nextIdentity() -> Int {
+        identityCounter += 1
+        return identityCounter
+    }
 
     // MARK: Services
 
@@ -35,20 +44,20 @@ final class Registry {
     }
 
     func provide(_ slot: Slot, value: Any, by ctx: Context) async throws {
-        if let existing = slots[slot], existing.owner != ObjectIdentifier(ctx) {
+        if let existing = slots[slot], existing.owner != ctx.id {
             throw CordisError.serviceConflict(slot, existingOwner: existing.ownerName)
         }
         generation += 1
         occurrenceCounter += 1
         slots[slot] = Entry(
             value: value,
-            owner: ObjectIdentifier(ctx),
+            owner: ctx.id,
             ownerName: ctx.name,
-            fork: ctx.fork.map(ObjectIdentifier.init),
+            fork: ctx.fork?.id,
             generation: generation,
             occurrence: OccurrenceID(rawValue: occurrenceCounter)
         )
-        await changed(slot, isAvailable: true, fork: ctx.fork.map(ObjectIdentifier.init))
+        await changed(slot, isAvailable: true, fork: ctx.fork?.id)
     }
 
     func update<Value>(
@@ -57,7 +66,7 @@ final class Registry {
         by ctx: Context,
         _ mutate: (inout Value) -> Void
     ) throws {
-        guard var entry = slots[slot], entry.owner == ObjectIdentifier(ctx) else {
+        guard var entry = slots[slot], entry.owner == ctx.id else {
             throw CordisError.notPublished(slot)
         }
         guard var typed = entry.value as? Value else { throw CordisError.notPublished(slot) }
@@ -67,7 +76,7 @@ final class Registry {
         slots[slot] = entry
     }
 
-    func withdraw(_ slot: Slot, owner: ObjectIdentifier, fork: ObjectIdentifier?) async {
+    func withdraw(_ slot: Slot, owner: ContextID, fork: ForkID?) async {
         guard slots[slot]?.owner == owner else { return }
 
         slots[slot] = nil
@@ -82,7 +91,7 @@ final class Registry {
 
     /// Propagates a slot change to every dependent fork. This is the whole "reactivity":
     /// dependents start, stop or restart, which may cascade into further slot changes.
-    private func changed(_ slot: Slot, isAvailable: Bool, fork ownFork: ObjectIdentifier?) async {
+    private func changed(_ slot: Slot, isAvailable: Bool, fork ownFork: ForkID?) async {
         await emit(ServiceChanged(slot: slot, isAvailable: isAvailable))
         let dependents = forks.values.filter { $0.id != ownFork && $0.depends(on: slot) }
         for fork in dependents {
@@ -188,6 +197,16 @@ extension Registry {
 
 /// Identity of one successful `provide`; stable across in-place updates.
 struct OccurrenceID: Hashable {
+    let rawValue: Int
+}
+
+/// Identity of one `Context` value (root or derived) within its graph.
+struct ContextID: Hashable {
+    let rawValue: Int
+}
+
+/// Identity of one `Fork` within its graph.
+struct ForkID: Hashable {
     let rawValue: Int
 }
 
