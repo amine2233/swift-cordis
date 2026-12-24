@@ -1,3 +1,12 @@
+# [1.1.0](https://github.com/amine2233/swift-cordis/compare/1.0.0...1.1.0) (2026-12-24)
+
+
+## Features
+
+
+* add on-demand dependency diagnostics (#20) ([3d214e6](https://github.com/amine2233/swift-cordis/commit/3d214e689ff4a6d21295869d1be69717d56aac0a))
+
+
 # 1.0.0 (2026-12-17)
 
 
