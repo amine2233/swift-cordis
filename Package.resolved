@@ -1,0 +1,15 @@
+{
+  "originHash" : "33c32451f37962f98ae6fbdb7edfcad3dcdfc81fb2d8be917bd9abe068d66c4c",
+  "pins" : [
+    {
+      "identity" : "swiftgraph",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/davecom/SwiftGraph.git",
+      "state" : {
+        "revision" : "a68efb9fc3fe9da65367bb628c5d96acfad6708a",
+        "version" : "4.0.0"
+      }
+    }
+  ],
+  "version" : 3
+}
