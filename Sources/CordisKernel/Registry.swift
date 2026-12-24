@@ -113,16 +113,17 @@ final class Registry {
     }
 
     func snapshot() -> RuntimeSnapshot {
-        let plugins = forks.values
-            .sorted { (forkOrder[$0.id] ?? 0) < (forkOrder[$1.id] ?? 0) }
-            .map { fork in
-                PluginInfo(
-                    id: PluginID(fork.id),
-                    name: fork.name,
-                    status: fork.status,
-                    parent: fork.parent.fork.map { PluginID($0.id) }
-                )
-            }
+        let forks = orderedForks
+        let plugins = forks.map { fork in
+            PluginInfo(
+                id: PluginID(fork.id),
+                name: fork.name,
+                status: fork.status,
+                parent: fork.parent.fork.map { PluginID($0.id) },
+                provides: fork.provides.map { fork.parent.slot(for: $0) },
+                isHalted: fork.isHalted
+            )
+        }
         let slotInfos = slots
             .sorted { $0.value.generation < $1.value.generation }
             .map { slot, entry in
@@ -130,10 +131,27 @@ final class Registry {
                     service: slot.service.description,
                     realm: slot.realm,
                     provider: entry.fork.map(PluginID.init),
-                    generation: entry.generation
+                    generation: entry.generation,
+                    slot: slot
                 )
             }
-        return RuntimeSnapshot(plugins: plugins, slots: slotInfos)
+        let dependencies = forks.flatMap { fork in
+            fork.inject.required.map { dependency(of: fork, on: $0, isRequired: true) }
+                + fork.inject.optional.map { dependency(of: fork, on: $0, isRequired: false) }
+        }
+        return RuntimeSnapshot(plugins: plugins, slots: slotInfos, dependencies: dependencies)
+    }
+
+    private func dependency(of fork: Fork, on service: ServiceID, isRequired: Bool) -> DependencyInfo {
+        let slot = fork.parent.slot(for: service)
+        let entry = slots[slot]
+        return DependencyInfo(
+            plugin: PluginID(fork.id),
+            slot: slot,
+            isRequired: isRequired,
+            isAvailable: entry != nil,
+            provider: entry?.fork.map(PluginID.init)
+        )
     }
 
     // MARK: Events

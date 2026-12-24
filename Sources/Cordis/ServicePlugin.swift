@@ -9,6 +9,11 @@ public protocol ServicePlugin: Plugin {
 }
 
 extension ServicePlugin {
+    /// A service plugin declares the one service it makes.
+    public static var provides: [ServiceID] {
+        [Key.id]
+    }
+
     @CordisActor
     public static func apply(_ ctx: Context, config: Config) async throws {
         let service = try await make(ctx, config: config)

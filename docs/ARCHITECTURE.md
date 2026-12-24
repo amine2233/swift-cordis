@@ -78,9 +78,25 @@ emitted once as `TeardownFailed(plugin:error:)` (`plugin` is the owning context 
 ## Snapshot
 
 `ctx.snapshot()` (synchronous, on `@CordisActor`) returns an immutable `RuntimeSnapshot` copy of the graph:
-`plugins: [PluginInfo]` (opaque `PluginID`, name, status, parent) and `slots: [SlotInfo]` (service, realm, providing `PluginID?`, generation).
-Plugins are listed in registration order, slots in provision order. Disposed plugins are unregistered, so they are not listed.
+`plugins: [PluginInfo]` (opaque `PluginID`, name, status, parent, declared `provides` slots, `isHalted`),
+`slots: [SlotInfo]` (service, realm, providing `PluginID?`, generation, typed `slot`) and
+`dependencies: [DependencyInfo]` (consumer, slot, required or optional, availability, providing `PluginID?`, which is `nil` when
+root provides the service).
+Plugins are listed in registration order, slots in provision order, dependencies in plugin order with required ones first. Disposed plugins are unregistered, so they are not listed.
 It carries no control capability and no observation stream (deferred, Proposal 0004). The record shapes are provisional.
+
+## Diagnostics
+
+`CordisDiagnostics` (separate target, the only one that uses SwiftGraph) explains what is missing or wrong in a graph:
+`ctx.diagnose(_:)` takes one snapshot, runs a `RuntimeVisitor` per concern and returns a `DiagnosticReport`. It only runs on
+demand and never changes the graph. Two graphs are built, with edges from consumer to provider:
+
+- the **runtime** graph: who currently provides what to whom;
+- the **declared** graph: `inject` matched against `Plugin.provides`, whatever the status. It finds the cycle between two
+  plugins that are both pending on each other, where nothing has been provided yet.
+
+`provides` is metadata only: it publishes nothing and no reactive code reads it. A plugin that does not declare it cannot
+appear as a provider in a declared cycle. Cycles are enumerated only by `.cycles` and `.all`, and only when a graph is not acyclic.
 
 ## Known limitation
 
@@ -127,4 +143,4 @@ order). The recorder is registered first, so listener teardown (reverse order) r
 
 ## Tests
 
-`swift test`: `CordisKernelTests` covers scope, graph, lifecycle and cascade invariants; `CordisTests` covers `ServicePlugin` and timers; `CordisLoaderTests` covers the loader; `CordisTestingTests` covers the test-support module.
+`swift test`: `CordisKernelTests` covers scope, graph, lifecycle and cascade invariants; `CordisTests` covers `ServicePlugin` and timers; `CordisLoaderTests` covers the loader; `CordisDiagnosticsTests` covers diagnostics; `CordisTestingTests` covers the test-support module.

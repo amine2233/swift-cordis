@@ -10,7 +10,7 @@ composabilité spatio-temporelle). Architecture et décisions : `docs/ARCHITECTU
 
 ## Conventions
 - Swift 6, strict concurrency. Toute mutation du graphe passe par `@CordisActor`.
-- Modules : `CordisKernel` (noyau, zéro sucre) et `Cordis` (API publique, ré-exporte le noyau).
+- Modules : `CordisKernel` (noyau, zéro sucre), `Cordis` (API publique, ré-exporte le noyau) et `CordisDiagnostics` (diagnostics à la demande, seule target autorisée à utiliser SwiftGraph).
 - Clés de service typées (`ServiceKey`), jamais de chaînes.
 - Tests avec Swift Testing (`import Testing`, `@Test`, `#expect`). TDD : écrire le test d'un invariant avant de le corriger.
 - Pas de `Task {}` fire-and-forget dans le noyau : l'ordre des événements doit rester déterministe.

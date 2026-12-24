@@ -168,7 +168,13 @@ public final class Context {
     /// unloading the parent unloads the whole subtree.
     @discardableResult
     public func plugin<P: Plugin>(_ plugin: P.Type, _ config: P.Config) async -> PluginHandle<P> {
-        let fork = Fork(name: P.name, inject: P.inject, parent: self, config: config) { ctx in
+        let fork = Fork(
+            name: P.name,
+            inject: P.inject,
+            provides: P.provides,
+            parent: self,
+            config: config
+        ) { ctx in
             try await P.apply(ctx, config: config)
         }
         guard !scope.isDisposed else {

@@ -15,6 +15,10 @@ public protocol Plugin {
     associatedtype Config = Void
     static var name: String { get }
     static var inject: Inject { get }
+    /// Services this plugin publishes through its own context, not through an isolated context or a
+    /// sub-plugin.
+    /// Declarative metadata for diagnostics only: declaring a service here publishes nothing.
+    static var provides: [ServiceID] { get }
     @CordisActor
     static func apply(_ ctx: Context, config: Config) async throws
     /// Checks the shape of a config before `update` tears anything down; throw to reject it.
@@ -28,6 +32,11 @@ extension Plugin {
 
     public static var inject: Inject {
         .none
+    }
+
+    /// By default a plugin declares no published service.
+    public static var provides: [ServiceID] {
+        []
     }
 
     /// Default validation accepts every config.
@@ -62,6 +71,8 @@ public final class Fork {
     public private(set) var status: Status = .pending
 
     let inject: Inject
+    /// Declared services, read by `Registry.snapshot()` only.
+    let provides: [ServiceID]
     let parent: Context
     private let registry: Registry
     private var body: @CordisActor (Context) async throws -> Void
@@ -79,7 +90,7 @@ public final class Fork {
     /// `refresh()` or `reconfigure()` arriving during teardown cannot start the fork again.
     private var isDisposing = false
     /// Set when a restart loop was detected; cleared by `reconfigure` (`PluginHandle.update`).
-    private var isHalted = false
+    private(set) var isHalted = false
     /// The teardown `Context.plugin` registered on the parent scope; released when this fork is
     /// disposed on its own, so repeated load/unload cycles don't accumulate dead registrations.
     var parentRegistration: Disposable?
@@ -89,6 +100,7 @@ public final class Fork {
     init(
         name: String,
         inject: Inject,
+        provides: [ServiceID],
         parent: Context,
         config: Any? = nil,
         body: @escaping @CordisActor (Context) async throws -> Void
@@ -96,6 +108,7 @@ public final class Fork {
         self.config = config
         self.name = name
         self.inject = inject
+        self.provides = provides
         self.parent = parent
         self.registry = parent.registry
         self.id = ForkID(rawValue: parent.registry.nextIdentity())

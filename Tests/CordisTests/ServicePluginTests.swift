@@ -56,6 +56,13 @@ struct ServicePluginTests {
     }
 
     @Test
+    func declaresItsKeyAsProvided() async {
+        let app = Context.root()
+        await app.plugin(GreetingPlugin.self, "world")
+        #expect(app.snapshot().plugins.map { $0.provides.map(\.service) } == [[GreetingKey.id]])
+    }
+
+    @Test
     func cordisReExportsKernel() {
         let app = Context.root()
         #expect(app.name == "root")
