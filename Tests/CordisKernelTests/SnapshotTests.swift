@@ -34,6 +34,21 @@ enum SnapshotParent: Plugin {
     }
 }
 
+enum SnapshotDeclaring: Plugin {
+    static let provides = [SnapshotKey.id, SnapshotOtherKey.id]
+    static func apply(_ ctx: Context, config: Void) async throws {}
+}
+
+enum SnapshotMissingKey: ServiceKey { typealias Value = Int }
+
+enum SnapshotConsumer: Plugin {
+    static let inject = Inject(
+        required: [SnapshotOtherKey.self, SnapshotKey.self],
+        optional: [SnapshotMissingKey.self]
+    )
+    static func apply(_ ctx: Context, config: Void) async throws {}
+}
+
 @CordisActor
 @Suite
 struct SnapshotTests {
@@ -137,5 +152,54 @@ struct SnapshotTests {
         #expect(snapshot.slots.count == 2)
         #expect(generations == generations.sorted())
         #expect(snapshot.slots.last?.provider == snapshot.plugins.last?.id)
+    }
+
+    @Test
+    func declaredServicesAreResolvedInTheRealmsOfTheLoadingContext() async {
+        let app = Context.root()
+        await app.plugin(SnapshotProvider.self)
+        await app.isolate(SnapshotKey.self, label: "tenant").plugin(SnapshotDeclaring.self)
+        let snapshot = app.snapshot()
+        #expect(snapshot.plugins.map(\.provides) == [
+            [],
+            [
+                Slot(service: SnapshotKey.id, realm: "tenant"),
+                Slot(service: SnapshotOtherKey.id, realm: Slot.sharedRealm)
+            ]
+        ])
+        // Declaring publishes nothing.
+        #expect(snapshot.slots.map(\.slot) == [Slot(service: SnapshotKey.id, realm: Slot.sharedRealm)])
+    }
+
+    @Test
+    func dependenciesReportAvailabilityAndProviderInOrder() async throws {
+        let app = Context.root()
+        await app.plugin(SnapshotConsumer.self)
+        await app.plugin(SnapshotWaiting.self)
+        try await app.provide(SnapshotOtherKey.self, 2)
+        await app.plugin(SnapshotProvider.self)
+
+        let snapshot = app.snapshot()
+        let ids = snapshot.plugins.map(\.id)
+        let dependencies = snapshot.dependencies
+        #expect(dependencies.map(\.plugin) == [ids[0], ids[0], ids[0], ids[1]])
+        #expect(dependencies.map(\.slot.service) == [
+            SnapshotOtherKey.id, SnapshotKey.id, SnapshotMissingKey.id, SnapshotKey.id
+        ])
+        #expect(dependencies.map(\.isRequired) == [true, true, false, true])
+        #expect(dependencies.map(\.isAvailable) == [true, true, false, true])
+        #expect(dependencies.map(\.provider) == [nil, ids[2], nil, ids[2]])
+    }
+
+    @Test
+    func onlyTheHaltedPluginOfARestartLoopIsHalted() async {
+        let app = Context.root(), probe = Probe()
+        await app.plugin(SnapshotFailing.self)
+        let a = await app.plugin(LoopA.self, probe)
+        let b = await app.plugin(LoopB.self, probe)
+        let loopStatuses = [a.status, b.status]
+        let failed = loopStatuses.map { if case .failed = $0 { true } else { false } }
+        #expect(failed.filter { $0 }.count == 1)
+        #expect(app.snapshot().plugins.map(\.isHalted) == [false] + failed)
     }
 }
