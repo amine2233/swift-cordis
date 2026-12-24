@@ -1,3 +1,13 @@
+# [1.2.0](https://github.com/amine2233/swift-cordis/compare/1.1.0...1.2.0) (2026-12-24)
+
+
+## Features
+
+
+* add mermaid, graphviz and metrics visitors (#24) ([fb6d1fb](https://github.com/amine2233/swift-cordis/commit/fb6d1fbb1d19c6c7f85ea8d94f46175e6a19ad4f))
+* add explicit graph validation (#23) ([8f74c9c](https://github.com/amine2233/swift-cordis/commit/8f74c9c0264862f734bb6101631f8b0277a7faf9))
+
+
 # [1.1.0](https://github.com/amine2233/swift-cordis/compare/1.0.0...1.1.0) (2026-12-24)
 
 
