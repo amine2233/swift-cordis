@@ -104,6 +104,41 @@ enum NeedsFirstSameName: Plugin {
     static func apply(_ ctx: Context, config: Void) async throws {}
 }
 
+/// Injects two different keys that print the same name.
+enum NeedsBothSameNames: Plugin {
+    static let inject = Inject(required: [
+        FirstModule.SameNameKey.self, SecondModule.SameNameKey.self
+    ])
+    static func apply(_ ctx: Context, config: Void) async throws {}
+}
+
+enum ProvidesAAndC: Plugin {
+    static let provides = [AKey.id, CKey.id]
+    static func apply(_ ctx: Context, config: Void) async throws {
+        try await ctx.provide(AKey.self, 1)
+        try await ctx.provide(CKey.self, 1)
+    }
+}
+
+enum NeedsAUsesC: Plugin {
+    static let inject = Inject(required: [AKey.self], optional: [CKey.self])
+    static func apply(_ ctx: Context, config: Void) async throws {}
+}
+
+/// Publishes A without declaring it in `provides`.
+enum PublishesUndeclaredA: Plugin {
+    static func apply(_ ctx: Context, config: Void) async throws {
+        try await ctx.provide(AKey.self, 1)
+    }
+}
+
+/// Its name contains characters that are special in Mermaid or DOT.
+enum SpecialName: Plugin {
+    static let name = "a#b&c\"d<e>f\\g\nh"
+    static let inject = Inject(required: [AKey.self])
+    static func apply(_ ctx: Context, config: Void) async throws {}
+}
+
 enum Failing: Plugin {
     struct Boom: Error {}
     static func apply(_ ctx: Context, config: Void) async throws {
