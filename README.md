@@ -88,6 +88,22 @@ enum CachePlugin: ServicePlugin {                       // `provides` is derived
 A graph with nothing to report prints nothing. Declare `provides` on plugins that publish a service: a pending plugin that
 does not declare it cannot be recognised as part of a cycle.
 
+To fail fast at startup, call `validate()` once every plugin is loaded. It is never called for you:
+
+```swift
+@CordisActor func start() async throws -> Context {
+    let app = Context.root()
+    await app.plugin(DatabasePlugin.self)
+    await app.plugin(CachePlugin.self)
+    try app.validate()                                  // throws here: the two plugins require each other
+    return app
+}
+```
+
+The thrown `DiagnosticsValidationFailed` carries the report and reads as its printed text. Only errors throw, such as a missing
+required service or a cycle. Warnings do not: being pending is not an error in itself, but a required service that is not
+available is.
+
 ## Example app
 
 [`Examples/CordisShowcase`](Examples/CordisShowcase/README.md) is a pluggable iOS / iPadOS / macOS SwiftUI app
