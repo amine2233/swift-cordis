@@ -47,7 +47,7 @@ enum Printer: Plugin {
 }
 ```
 
-Run `swift run cordis-demo` for a six-scenario walkthrough.
+Run `swift run cordis-demo` for a seven-scenario walkthrough, including one that covers `CordisDiagnostics`.
 
 ## Diagnostics
 
