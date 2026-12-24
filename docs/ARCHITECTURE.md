@@ -103,6 +103,17 @@ at least one error-severity diagnostic. It is opt-in: the app author calls it on
 kernel never does. Warnings never throw, including `pendingPlugin`. A plugin waiting for a required service that is not
 available still fails the default scope, because of the `missingRequiredService` error and not because it is pending.
 
+Two more entry points follow the same rules (one snapshot, on demand, no change to the graph) without running any diagnostic:
+
+- `ctx.dependencyGraph(format:)` returns the graph as Mermaid (default) or Graphviz DOT text. Nodes are plugins coloured by
+  status; there is one edge per injected service, solid when required and dashed when optional. Edges show **current** providers
+  only, never declared ones, so a cycle between two pending plugins is not drawn (use `ctx.diagnose(.cycles)`). A service
+  provided by root points to a single `root` node; a missing service points to a `missing: …` node, one per service and realm.
+- `ctx.metrics()` returns a flat `Metrics` value: plugins per status, halted plugins, published slots, required, optional and
+  missing dependencies, and `pluginsPerRealm`. A plugin has no realm of its own, so it is counted once in every realm where it
+  declares, publishes or injects a service. The counts may therefore add up to more or less than the number of plugins; root is
+  never counted, and a realm without plugins has no entry.
+
 ## Known limitation
 
 The public, synchronous `Scope.collect` / `Context.onDispose` on an already-disposed scope run the teardown in

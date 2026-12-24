@@ -51,4 +51,31 @@ extension Context {
         let report = diagnose(scope)
         guard report.errors.isEmpty else { throw DiagnosticsValidationFailed(report: report) }
     }
+
+    /// Draws the whole plugin graph, whichever context it is called on: plugins coloured by status, and an
+    /// edge from each plugin to the current provider of every service it injects, dashed when optional.
+    /// Works from one snapshot and never changes the graph.
+    ///
+    ///     print(app.dependencyGraph(format: .graphviz))
+    public func dependencyGraph(format: GraphFormat = .mermaid) -> String {
+        let snapshot = snapshot()
+        switch format {
+        case .mermaid:
+            var visitor = MermaidVisitor()
+            snapshot.accept(&visitor)
+            return visitor.makeDiagram()
+        case .graphviz:
+            var visitor = GraphvizVisitor()
+            snapshot.accept(&visitor)
+            return visitor.makeDiagram()
+        }
+    }
+
+    /// Counts the plugins, services and dependencies of the whole graph, whichever context it is called on.
+    /// Works from one snapshot and never changes the graph.
+    public func metrics() -> Metrics {
+        var visitor = MetricsVisitor()
+        snapshot().accept(&visitor)
+        return visitor.makeMetrics()
+    }
 }
