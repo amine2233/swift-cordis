@@ -25,7 +25,7 @@ let package = Package(
             dependencies: ["CordisKernel", .product(name: "SwiftGraph", package: "SwiftGraph")]
         ),
         .target(name: "CordisTesting", dependencies: ["CordisKernel"]),
-        .executableTarget(name: "CordisDemo", dependencies: ["Cordis"]),
+        .executableTarget(name: "CordisDemo", dependencies: ["Cordis", "CordisDiagnostics"]),
         .executableTarget(name: "CordisBench", dependencies: ["Cordis"]),
         .testTarget(name: "CordisKernelTests", dependencies: ["CordisKernel"]),
         .testTarget(name: "CordisTests", dependencies: ["Cordis", "CordisTesting"]),

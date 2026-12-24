@@ -37,6 +37,21 @@ extension Context {
         )
     }
 
+    /// Throws `DiagnosticsValidationFailed` when `diagnose(_:)` reports at least one error.
+    ///
+    ///     try app.validate()
+    ///
+    /// Call it yourself, once every expected plugin and provider has been loaded, not after each
+    /// `plugin(...)` call. The kernel never calls it, and it never changes the graph.
+    ///
+    /// Only diagnostics of severity `.error` throw. Warnings do not, including `pendingPlugin`.
+    /// A plugin still waiting for a required service that is not available does fail the default scope,
+    /// because of the `missingRequiredService` error and not because it is pending.
+    public func validate(_ scope: DiagnosticScope = .all) throws {
+        let report = diagnose(scope)
+        guard report.errors.isEmpty else { throw DiagnosticsValidationFailed(report: report) }
+    }
+
     /// Draws the whole plugin graph, whichever context it is called on: plugins coloured by status, and an
     /// edge from each plugin to the current provider of every service it injects, dashed when optional.
     /// Works from one snapshot and never changes the graph.

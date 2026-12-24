@@ -1,4 +1,5 @@
 import Cordis
+import CordisDiagnostics
 
 // MARK: - Service contracts (the "public API" of the graph)
 
@@ -170,6 +171,31 @@ func runDemo() async throws {
 
     print("\n6) Shut down the app — everything is rolled back in reverse order")
     await app.dispose()
+
+    print("\n7) Diagnostics — ask a fresh graph what is missing, then validate it")
+    let diagnosed = Context.root()
+    await diagnosed.plugin(WelcomeFeature.self)
+    await diagnosed.plugin(UserRepositoryPlugin.self)
+    await diagnosed.plugin(ConsoleLoggerPlugin.self, "[app]")
+
+    print("   🔎 diagnose() without a database:")
+    diagnosed.diagnose().print()
+    do {
+        try diagnosed.validate()
+    } catch {
+        print("   ❌ validate() failed:")
+        print(error)
+    }
+
+    await diagnosed.plugin(InMemoryDatabasePlugin.self, "sqlite")
+    do {
+        try diagnosed.validate()
+        print("   ✅ validate() passed: every required service is available")
+    } catch {
+        print("   ❌ validate() failed:")
+        print(error)
+    }
+    await diagnosed.dispose()
 }
 
 try await runDemo()
