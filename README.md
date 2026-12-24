@@ -15,7 +15,7 @@ Cordis' idea: **everything is a plugin**, and plugins compose along two axes.
 
 - `CordisKernel`: `Scope`, `Fork`, `Registry`, `Context`, `ServiceKey`, `Inject`, events. No sugar.
 - `Cordis`: re-exports the kernel and adds `ServicePlugin`.
-- `CordisDiagnostics`: `ctx.diagnose()` explains missing services, cycles, realm mismatches, provider conflicts and stuck plugins. Opt-in: it is the only module that depends on [SwiftGraph](https://github.com/davecom/SwiftGraph).
+- `CordisDiagnostics`: `ctx.diagnose()` explains missing services, cycles, realm mismatches, provider conflicts and stuck plugins; `ctx.dependencyGraph(format:)` draws the graph as Mermaid or Graphviz DOT, and `ctx.metrics()` counts plugins, services and dependencies. Opt-in: it is the only module that depends on [SwiftGraph](https://github.com/davecom/SwiftGraph).
 - `CordisTesting`: `ManualClock`, `settle(until:)` and `withTestApp` for tests. Add it to test targets only, never to production targets. The API is 0.x and experimental.
 
 ## Quickstart
@@ -82,6 +82,8 @@ enum CachePlugin: ServicePlugin {                       // `provides` is derived
     app.diagnose(.dependencies).print()                 // or .cycles, .realms, .status
     let isHealthy = app.diagnose().errors.isEmpty       // false; handy in tests
     print(isHealthy)
+    print(app.dependencyGraph())                        // Mermaid; or format: .graphviz
+    print(app.metrics().pendingPlugins)                 // 2
 }
 ```
 
