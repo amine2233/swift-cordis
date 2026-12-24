@@ -98,6 +98,11 @@ demand and never changes the graph. Two graphs are built, with edges from consum
 `provides` is metadata only: it publishes nothing and no reactive code reads it. A plugin that does not declare it cannot
 appear as a provider in a declared cycle. Cycles are enumerated only by `.cycles` and `.all`, and only when a graph is not acyclic.
 
+`ctx.validate(_:)` runs `diagnose(_:)` and throws `DiagnosticsValidationFailed`, which carries the full report, when there is
+at least one error-severity diagnostic. It is opt-in: the app author calls it once every expected plugin is loaded, and the
+kernel never does. Warnings never throw, including `pendingPlugin`. A plugin waiting for a required service that is not
+available still fails the default scope, because of the `missingRequiredService` error and not because it is pending.
+
 ## Known limitation
 
 The public, synchronous `Scope.collect` / `Context.onDispose` on an already-disposed scope run the teardown in
